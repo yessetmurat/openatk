@@ -2,6 +2,8 @@
 
 A light native replacement for ATK HUB for daily use, for the ATK F1 EXTREME mouse over its 2.4 GHz dongle or the cable.
 
+![The openatk window](docs/screenshot.png)
+
 It changes DPI and polling rate, remaps buttons (including keyboard keys), switches profiles, shows the battery level, and lives in the menu bar, with submenus for DPI, polling rate and profile. It also sets lift-off, debounce, motion sync, ripple control, angle, linear correction, sleep timer and far distance, and can launch at login. No browser, account, cloud or network access.
 
 Editing applies to the active profile only: switch to a profile to change it.
