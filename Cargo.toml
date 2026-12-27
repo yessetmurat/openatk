@@ -1,5 +1,7 @@
 [workspace]
-members = ["core", "ffi"]
+members = ["core", "desktop", "ffi"]
+# The desktop client is built by name: the macOS app does not need its interface toolkit.
+default-members = ["core", "ffi"]
 resolver = "3"
 
 [workspace.package]

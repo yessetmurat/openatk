@@ -21,3 +21,12 @@ jobs:
           cargo test
           cargo test -p openatk-core --example settings_tool
           swift test --package-path macos
+
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --workspace

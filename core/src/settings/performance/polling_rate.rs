@@ -1,7 +1,7 @@
 //! Polling rate of the mouse and its EEPROM code.
 
 /// A polling rate the mouse supports.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PollingRate {
     /// 125 Hz.
     Hz125,
