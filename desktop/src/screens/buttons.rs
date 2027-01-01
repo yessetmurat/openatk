@@ -1,10 +1,14 @@
 //! The actions of the mouse's buttons.
 
-use async_channel::Sender;
+use std::any::Any;
+use std::io;
+use std::rc::Rc;
+
+use async_channel::{Receiver, Sender};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
     AnyElement, App, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
-    Render, Styled, Window, div,
+    Render, Styled, Subscription, Task, Window, div,
 };
 use openatk_core::settings::{Button, ButtonAction};
 
@@ -14,7 +18,20 @@ use crate::design_system::components::{
 use crate::design_system::theme;
 use crate::design_system::tokens::space;
 use crate::model::{AppSettings, ButtonChange, MouseModel, strings};
-use crate::platform::{KeyCapture, KeyPress};
+use crate::platform::CaptureEvent;
+
+/// Takes the keyboard from the system until the value is dropped, as
+/// [`KeyCapture::start`](crate::platform::KeyCapture::start) does. The tests have no keyboard.
+pub(super) type TakeKeyboard =
+    Rc<dyn Fn(&Window, Sender<CaptureEvent>) -> io::Result<Box<dyn Any>>>;
+
+/// What is there while the model captures a key.
+struct Capture {
+    _keyboard: Box<dyn Any>,
+    /// Keeps the keys from the window, which can get them as well.
+    _keystrokes: Subscription,
+    _events: Task<()>,
+}
 
 /// One row per button. A change that would leave no left-click button asks first.
 pub(super) struct ButtonsView {
@@ -22,42 +39,26 @@ pub(super) struct ButtonsView {
     settings: Entity<AppSettings>,
     dialog_focus: FocusHandle,
     /// Open while the model captures a key.
-    capture: Option<KeyCapture>,
-    presses: Sender<KeyPress>,
+    capture: Option<Capture>,
+    take_keyboard: TakeKeyboard,
 }
 
 impl ButtonsView {
     pub(super) fn new(
         model: Entity<MouseModel>,
         settings: Entity<AppSettings>,
+        take_keyboard: TakeKeyboard,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let (presses, pressed) = async_channel::unbounded::<KeyPress>();
-
         cx.observe_in(&model, window, Self::model_changed).detach();
-
-        cx.spawn(async move |this, cx| {
-            while let Ok(press) = pressed.recv().await {
-                let taken = this.update(cx, |this, cx| {
-                    this.update_model(cx, |model| {
-                        model.capture_key(press.usage, press.modifiers);
-                    });
-                });
-
-                if taken.is_err() {
-                    return;
-                }
-            }
-        })
-        .detach();
 
         Self {
             model,
             settings,
             dialog_focus: cx.focus_handle(),
             capture: None,
-            presses,
+            take_keyboard,
         }
     }
 
@@ -88,18 +89,7 @@ impl ButtonsView {
         if !captures {
             self.capture = None;
         } else if self.capture.is_none() {
-            match KeyCapture::start(self.presses.clone()) {
-                Ok(capture) => self.capture = Some(capture),
-                Err(error) => {
-                    let reason = strings::key_capture_failed(&error.to_string());
-
-                    self.settings.update(cx, |settings, cx| {
-                        settings.report(reason);
-                        cx.notify();
-                    });
-                    self.update_model(cx, MouseModel::cancel_capture);
-                }
-            }
+            self.open_capture(window, cx);
         }
 
         if asks && !self.dialog_focus.contains_focused(window, cx) {
@@ -107,6 +97,54 @@ impl ButtonsView {
         }
 
         cx.notify();
+    }
+
+    fn open_capture(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let (sender, events) = async_channel::unbounded();
+
+        let failure = match (self.take_keyboard)(window, sender) {
+            Ok(keyboard) => {
+                self.capture = Some(Capture {
+                    _keyboard: keyboard,
+                    _keystrokes: cx.intercept_keystrokes(|_, _, cx| cx.stop_propagation()),
+                    _events: Self::follow_capture(events, cx),
+                });
+
+                None
+            }
+            Err(error) => {
+                self.update_model(cx, MouseModel::cancel_capture);
+
+                Some(strings::key_capture_failed(&error.to_string()))
+            }
+        };
+
+        self.settings.update(cx, |settings, cx| {
+            settings.set_capture_failure(failure);
+            cx.notify();
+        });
+    }
+
+    /// Hands what happens in one capture to the model, until it ends or the task is dropped.
+    fn follow_capture(events: Receiver<CaptureEvent>, cx: &mut Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| {
+            loop {
+                // A reader that fails closes the channel without a word.
+                let event = events.recv().await.unwrap_or(CaptureEvent::Ended);
+                let handled = this.update(cx, |this, cx| {
+                    this.update_model(cx, |model| match event {
+                        CaptureEvent::Press(press) => {
+                            model.capture_key(press.usage, press.modifiers);
+                        }
+                        CaptureEvent::Ended => model.cancel_capture(),
+                    });
+                });
+
+                if handled.is_err() || event == CaptureEvent::Ended {
+                    return;
+                }
+            }
+        })
     }
 
     fn button_row(&self, button: Button, action: ButtonAction, cx: &App) -> AnyElement {

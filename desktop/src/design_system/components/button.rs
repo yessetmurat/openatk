@@ -6,10 +6,9 @@ use gpui_kit::{
     StatefulInteractiveElement, Styled, transparent_black,
 };
 
-use crate::design_system::tokens::{radius, size, space};
+use crate::design_system::tokens::{DISABLED_OPACITY, radius, size, space};
 use crate::design_system::{Icon, theme};
 
-const DISABLED_OPACITY: f32 = 0.4;
 const PRESSED_OPACITY: f32 = 0.8;
 
 /// A quiet action: text that gets a background under the pointer.

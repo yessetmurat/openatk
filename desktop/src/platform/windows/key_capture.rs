@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use std::io;
 
 use async_channel::Sender;
+use gpui_kit::Window;
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -19,7 +20,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     UnhookWindowsHookEx, WH_KEYBOARD_LL,
 };
 
-use crate::platform::KeyPress;
+use crate::platform::CaptureEvent;
 use crate::platform::windows::held_keys::{HeldKeys, Outcome};
 use crate::platform::windows::scan_code::ScanCode;
 
@@ -44,7 +45,7 @@ thread_local! {
 
 struct Capture {
     keys: HeldKeys,
-    presses: Sender<KeyPress>,
+    events: Sender<CaptureEvent>,
 }
 
 /// An open capture: the system and every app get no keys until this is dropped. It belongs to a
@@ -55,11 +56,15 @@ pub struct KeyCapture {
 }
 
 impl KeyCapture {
-    /// Opens a capture that sends key presses to `presses`.
+    /// The hook takes the keys of every app, so the capture must not outlast the time its window is
+    /// in front.
+    pub const ENDS_WHEN_INACTIVE: bool = true;
+
+    /// Opens a capture that sends key presses to `events`. The hook belongs to no window.
     ///
     /// # Errors
     /// The system's error when it refuses the hook.
-    pub fn start(presses: Sender<KeyPress>) -> io::Result<Self> {
+    pub fn start(_window: &Window, events: Sender<CaptureEvent>) -> io::Result<Self> {
         // SAFETY: a null module name asks for this program's handle, and the procedure has the
         // signature of a keyboard hook and lives as long as the program.
         let hook = unsafe {
@@ -70,7 +75,7 @@ impl KeyCapture {
 
         CAPTURE.set(Some(Capture {
             keys: HeldKeys::new(held_modifiers()),
-            presses,
+            events,
         }));
 
         Ok(Self { hook })
@@ -120,7 +125,7 @@ fn takes(event: &KBDLLHOOKSTRUCT) -> bool {
 
         if let Outcome::Press(press) = outcome {
             // This fails only when the capture is closing.
-            let _ = capture.presses.try_send(press);
+            let _ = capture.events.try_send(CaptureEvent::Press(press));
         }
 
         outcome != Outcome::Pass

@@ -4,11 +4,13 @@ mod buttons;
 mod fields;
 mod performance;
 mod sensor;
+mod shown_error;
 
 use openatk_core::device::{MouseCommand, MouseEvent, MouseSnapshot};
 use openatk_core::settings::Button;
 
 use crate::model::field_draft::FieldDraft;
+use crate::model::mouse_model::shown_error::ShownError;
 use crate::model::{ButtonRequest, CommandSink, MenuTarget};
 
 /// The app's state. Every value shown comes from the snapshot, so a pick is not shown before the
@@ -16,7 +18,7 @@ use crate::model::{ButtonRequest, CommandSink, MenuTarget};
 pub struct MouseModel {
     snapshot: Option<MouseSnapshot>,
     is_pending: bool,
-    error_text: Option<String>,
+    error: Option<ShownError>,
     confirmation: Option<ButtonRequest>,
     capture_button: Option<Button>,
     capture_message: Option<&'static str>,
@@ -33,7 +35,7 @@ impl MouseModel {
         Self {
             snapshot: None,
             is_pending: false,
-            error_text: None,
+            error: None,
             confirmation: None,
             capture_button: None,
             capture_message: None,
@@ -51,7 +53,7 @@ impl MouseModel {
     /// Returns why the last write or background operation failed.
     #[must_use]
     pub fn error_text(&self) -> Option<&str> {
-        self.error_text.as_deref()
+        self.error.as_ref().map(|error| error.text.as_str())
     }
 
     /// Returns the change held until the user confirms it.
@@ -83,6 +85,14 @@ impl MouseModel {
                 self.confirmation = None;
             }
             MouseEvent::Snapshot(snapshot) => {
+                if self
+                    .error
+                    .as_ref()
+                    .is_some_and(ShownError::is_about_connecting)
+                {
+                    self.error = None;
+                }
+
                 self.snapshot = Some(snapshot);
                 self.is_pending = false;
                 self.draft = None;
@@ -93,7 +103,7 @@ impl MouseModel {
                 }
             }
             MouseEvent::CommandFailed(error) => {
-                self.error_text = Some(error.to_string());
+                self.error = Some(ShownError::new(&error, self.snapshot.is_some()));
                 self.is_pending = false;
                 self.draft = None;
             }
@@ -131,7 +141,7 @@ impl MouseModel {
             return;
         }
 
-        self.error_text = None;
+        self.error = None;
         self.is_pending = true;
         self.draft = None;
         self.cancel_capture();

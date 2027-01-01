@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=openatk
+Comment=Settings of the ATK F1 EXTREME mouse
+Exec=openatk
+Icon=app.openatk
+Categories=Settings;HardwareSettings;
+StartupWMClass=app.openatk

@@ -11,15 +11,16 @@ use openatk_core::device::{MouseEvent, MouseService};
 use crate::design_system::assets::Assets;
 use crate::design_system::{fonts, theme};
 use crate::model::{AppSettings, MouseModel, Preferences};
-use crate::platform::{self, LaunchAtLogin, TrayEvent};
+use crate::platform::{self, LaunchAtLogin, Tray, TrayEvent};
 
-use shell::Shell;
+use shell::{MakeIcon, Shell};
 
 /// The argument the system starts the app with at sign-in: it then opens in the tray alone.
 const IN_TRAY_ARGUMENT: &str = "--in-tray";
 
-/// The name by which a second start finds the running copy.
-const INSTANCE_NAME: &str = "app.openatk";
+/// The app's own name. A second start finds the running copy by it, and a Linux desktop the app's
+/// icon and what the user chose for the one in the tray.
+const APP_ID: &str = "app.openatk";
 
 /// Runs the app until the user quits it. A second start only brings up the window of the first.
 pub fn run() {
@@ -27,7 +28,7 @@ pub fn run() {
     let (requests, requested) = async_channel::unbounded();
     let window_requests = requests.clone();
 
-    let is_first = platform::claim_single_instance(INSTANCE_NAME, !in_tray, move || {
+    let is_first = platform::claim_single_instance(APP_ID, !in_tray, move || {
         // This fails only while the app quits.
         let _ = window_requests.try_send(TrayEvent::Open);
     });
@@ -57,17 +58,14 @@ fn start(in_tray: bool, requests: Sender<TrayEvent>, requested: Receiver<TrayEve
     initialize(cx);
 
     let model = connect(cx);
-    let settings = cx.new(|_| {
-        AppSettings::new(
-            Preferences::load(&Preferences::default_path()),
-            Box::new(LaunchAtLogin::new(IN_TRAY_ARGUMENT)),
-        )
-    });
-    let shell = cx.new(|cx| Shell::new(model, settings, requests, cx));
+    let settings = load_settings(cx);
+    let shell_settings = settings.clone();
+    let make_icon: MakeIcon =
+        Box::new(|snapshot, events| Ok(Box::new(Tray::new(APP_ID, snapshot, events)?)));
+    let shell = cx.new(|cx| Shell::new(model, shell_settings, requests, make_icon, cx));
 
     shell.update(cx, |shell, cx| {
-        // Without the icon the app would have nothing on screen.
-        if !in_tray || !shell.is_in_tray() {
+        if starts_with_window(in_tray, shell.is_in_tray(), settings.read(cx)) {
             shell.open_window(cx);
         }
     });
@@ -79,6 +77,46 @@ fn start(in_tray: bool, requests: Sender<TrayEvent>, requested: Receiver<TrayEve
         }
     })
     .detach();
+}
+
+/// Returns whether the app starts with its window. A start at login does without it while the icon
+/// is shown, and while a wanted icon only waits for the tray: a panel can start later than the app.
+/// In any other case the app would have nothing on screen.
+fn starts_with_window(in_tray: bool, is_icon_shown: bool, settings: &AppSettings) -> bool {
+    let waits_for_tray = settings.tray_icon() && !settings.has_tray_host();
+
+    !in_tray || !(is_icon_shown || waits_for_tray)
+}
+
+/// Loads the app's own settings, which then follow the tray of the desktop.
+fn load_settings(cx: &mut App) -> Entity<AppSettings> {
+    let (sender, changes) = async_channel::unbounded();
+    let has_tray_host = platform::watch_tray_host(move |has_tray_host| {
+        // This fails only while the app quits.
+        let _ = sender.try_send(has_tray_host);
+    });
+    let settings = cx.new(|_| {
+        let mut settings = AppSettings::new(
+            Preferences::load(&Preferences::default_path()),
+            Box::new(LaunchAtLogin::new(IN_TRAY_ARGUMENT)),
+        );
+        settings.set_has_tray_host(has_tray_host);
+
+        settings
+    });
+
+    let followed = settings.clone();
+    cx.spawn(async move |cx| {
+        while let Ok(has_tray_host) = changes.recv().await {
+            followed.update(cx, |settings, cx| {
+                settings.set_has_tray_host(has_tray_host);
+                cx.notify();
+            });
+        }
+    })
+    .detach();
+
+    settings
 }
 
 /// Starts the mouse service and a model that follows its events.
@@ -103,3 +141,6 @@ fn connect(cx: &mut App) -> Entity<MouseModel> {
 
     model
 }
+
+#[cfg(test)]
+mod tests;

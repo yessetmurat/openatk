@@ -30,3 +30,26 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test
         run: cargo test --workspace
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes build-essential pkg-config \
+            libfontconfig-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev \
+            dbus-daemon xvfb xauth sway
+      # The client needs Rust 1.100, and the runner may carry an older one.
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+      - name: Lint
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --workspace
+      - name: Test the key capture
+        run: desktop/scripts/test_linux_capture.sh

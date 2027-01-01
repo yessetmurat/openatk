@@ -62,7 +62,7 @@ impl MouseModel {
     /// The current value goes out again only after a failure: the switch may have worked and the
     /// snapshot after it failed, so the mouse can be on another profile than the one shown.
     pub fn select_profile(&mut self, index: u8) {
-        let has_failed = self.error_text.is_some();
+        let has_failed = self.error.is_some();
         let is_offered = self.snapshot.as_ref().is_some_and(|snapshot| {
             (index != snapshot.profile || has_failed) && index < snapshot.profile_count
         });

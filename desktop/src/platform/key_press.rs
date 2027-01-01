@@ -1,4 +1,4 @@
-//! A key press taken during capture.
+//! What a capture of the keyboard reports.
 
 use crate::model::KeyModifiers;
 
@@ -9,4 +9,13 @@ pub struct KeyPress {
     pub usage: Option<u8>,
     /// The modifiers held with it.
     pub modifiers: KeyModifiers,
+}
+
+/// What happens in an open capture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CaptureEvent {
+    /// The user pressed a key. Linux tells it when the key goes up, Windows when it goes down.
+    Press(KeyPress),
+    /// The capture ended by itself and holds the keyboard no longer. Nothing follows it.
+    Ended,
 }

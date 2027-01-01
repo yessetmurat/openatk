@@ -1,0 +1,78 @@
+# The .deb and the .rpm of openatk. package.sh calls nfpm with this file from the repository's root,
+# so the paths start there, and sets the OPENATK_ variables.
+name: openatk
+version: ${OPENATK_VERSION}
+arch: ${OPENATK_ARCH}
+maintainer: ${OPENATK_MAINTAINER}
+section: utils
+license: MIT AND OFL-1.1
+description: |-
+  Settings of the ATK F1 EXTREME mouse
+  Changes the DPI, polling rate, buttons, sensor and profiles of the mouse,
+  and shows its battery.
+
+# A file from a checkout with loose permissions does not stay writable for a group.
+umask: 0o022
+
+contents:
+  - src: target/release/openatk
+    dst: /usr/bin/openatk
+  - src: desktop/packaging/linux/app.openatk.desktop
+    dst: /usr/share/applications/app.openatk.desktop
+  - src: desktop/assets/app.png
+    dst: /usr/share/icons/hicolor/256x256/apps/app.openatk.png
+  - src: desktop/packaging/linux/70-openatk.rules
+    dst: /usr/lib/udev/rules.d/70-openatk.rules
+  # Without an entry of its own, rpm leaves the folder behind.
+  - dst: /usr/share/licenses/openatk
+    type: dir
+  - src: LICENSE
+    dst: /usr/share/licenses/openatk/LICENSE
+  - src: desktop/assets/fonts/OFL.txt
+    dst: /usr/share/licenses/openatk/IBM Plex Sans LICENSE.txt
+
+scripts:
+  postinstall: desktop/packaging/linux/after_install.sh
+  postremove: desktop/packaging/linux/after_remove.sh
+
+# The libraries are in two groups: those the program links, and those it opens while it runs, which
+# ldd does not show. The .rpm names the libraries themselves, as rpm's own tools do, because the
+# distributions name the packages differently.
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.36)
+      - libfreetype6
+      - libgcc-s1
+      - libxcb1
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+
+      - libegl1
+      - libvulkan1
+      - libwayland-client0
+      - libwayland-egl1
+    recommends:
+      - mesa-vulkan-drivers
+  rpm:
+    depends:
+      - libc.so.6(GLIBC_2.36)(64bit)
+      - libfreetype.so.6()(64bit)
+      - libgcc_s.so.1()(64bit)
+      - libxcb.so.1()(64bit)
+      - libxkbcommon.so.0()(64bit)
+      - libxkbcommon-x11.so.0()(64bit)
+
+      - libEGL.so.1()(64bit)
+      - libvulkan.so.1()(64bit)
+      - libwayland-client.so.0()(64bit)
+      - libwayland-egl.so.1()(64bit)
+
+      # Owns the folders of the icon.
+      - hicolor-icon-theme
+    recommends:
+      - mesa-vulkan-drivers
+
+rpm:
+  # Otherwise nfpm publishes the name of the computer that built the package.
+  buildhost: localhost

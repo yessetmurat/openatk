@@ -1,0 +1,3 @@
+# Lets the logged-in user open the ATK F1 EXTREME mouse (cable and dongle) for openatk.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="373b", ATTRS{idProduct}=="1045", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="373b", ATTRS{idProduct}=="1031", TAG+="uaccess"

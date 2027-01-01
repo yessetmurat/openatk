@@ -109,6 +109,42 @@ fn error_stays_until_the_next_write() {
 }
 
 #[test]
+fn a_connection_clears_the_error_of_connecting() {
+    let mut fixture = Fixture::disconnected();
+    fixture
+        .model
+        .apply(MouseEvent::CommandFailed(MouseError::AccessDenied));
+    assert!(fixture.model.error_text().is_some());
+
+    fixture.receive(|_| {});
+
+    assert_eq!(fixture.model.error_text(), None);
+}
+
+#[test]
+fn a_refused_cable_is_forgotten_once_it_connects() {
+    let mut fixture = Fixture::connected();
+    fixture
+        .model
+        .apply(MouseEvent::CommandFailed(MouseError::AccessDenied));
+    assert!(fixture.model.error_text().is_some());
+
+    fixture.receive(|_| {});
+
+    assert_eq!(fixture.model.error_text(), None);
+}
+
+#[test]
+fn a_snapshot_after_a_failed_write_keeps_its_error() {
+    let mut fixture = Fixture::connected();
+    fixture.fail();
+
+    fixture.receive(|_| {});
+
+    assert_eq!(fixture.model.error_text(), Some("the mouse did not answer"));
+}
+
+#[test]
 fn not_connected_clears_everything_about_the_mouse() {
     let mut fixture = Fixture::connected();
     fixture.model.select_polling(PollingRate::Hz500);

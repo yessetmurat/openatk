@@ -3,7 +3,8 @@ name = "openatk-desktop"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
-rust-version.workspace = true
+# The interface toolkit needs a newer compiler than the rest of the workspace.
+rust-version = "1.100"
 
 [[bin]]
 name = "openatk"
@@ -12,11 +13,21 @@ path = "src/main.rs"
 [dependencies]
 async-channel = "2.5"
 dirs = "6"
-gpui-kit = { version = "1.1", default-features = false, features = ["gpui-pre"] }
+gpui-kit = { version = "1.1", default-features = false, features = ["gpui-pre", "x11"] }
 openatk-core = { path = "../core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tray-icon = { version = "0.29", default-features = false }
+tray-icon = { version = "0.29", default-features = false, features = ["ksni"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+png = "0.18"
+raw-window-handle = "0.6"
+rustix = { version = "1.1", features = ["event"] }
+wayland-client = { version = "0.31", features = ["system"] }
+wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
+x11rb = { version = "0.13", features = ["xkb"] }
+# Earlier versions can stop answering calls (RUSTSEC-2026-0752).
+zbus = "5.19.3"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
@@ -32,6 +43,10 @@ windows-registry = "0.6"
 [dev-dependencies]
 gpui-kit = { version = "1.1", default-features = false, features = ["gpui-pre", "test-support"] }
 tempfile = "3"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
+x11rb = { version = "0.13", features = ["sync", "xtest"] }
 
 [target.'cfg(windows)'.build-dependencies]
 embed-resource = "3"

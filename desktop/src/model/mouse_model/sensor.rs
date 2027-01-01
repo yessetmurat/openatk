@@ -71,7 +71,7 @@ impl MouseModel {
             return;
         };
 
-        let changes = seconds != current || self.error_text.is_some();
+        let changes = seconds != current || self.error.is_some();
 
         if changes && is_listed(seconds, &self.sleep_choices()) {
             self.write(MouseCommand::SetSleep(seconds));

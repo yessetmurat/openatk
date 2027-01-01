@@ -92,6 +92,9 @@ pub const SECONDARY_TEXT: Pixels = px(11.5);
 /// Weight of titles. The medium weight of the system is not bundled.
 pub const TITLE_WEIGHT: FontWeight = FontWeight::SEMIBOLD;
 
+/// Opacity of a control that cannot be used now.
+pub const DISABLED_OPACITY: f32 = 0.4;
+
 /// Spacing, from the smallest step to the largest.
 pub mod space {
     use gpui_kit::{Pixels, px};

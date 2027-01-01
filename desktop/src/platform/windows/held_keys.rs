@@ -4,7 +4,8 @@ use std::collections::HashSet;
 
 use crate::model::KeyModifiers;
 use crate::platform::KeyPress;
-use crate::platform::windows::scan_code::{Modifier, ScanCode};
+use crate::platform::main_block::Modifier;
+use crate::platform::windows::scan_code::ScanCode;
 
 /// What a key event does while a capture is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

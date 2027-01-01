@@ -10,8 +10,9 @@ name: Release
 #   NOTARY_TEAM_ID          the Developer ID team
 #   NOTARY_PASSWORD         an app-specific password for that Apple ID
 #   TAP_TOKEN               PAT with push access to the Homebrew tap repo
-# Required repository variable:
+# Required repository variables:
 #   TAP_REPO                the tap repo, e.g. <owner>/homebrew-tap
+#   PACKAGE_MAINTAINER      "Name <address>", published in the Linux packages
 
 on:
   push:
@@ -125,3 +126,110 @@ jobs:
           cp desktop/assets/fonts/OFL.txt "package/IBM Plex Sans LICENSE.txt"
           (cd package && 7z a "../$ARCHIVE" .)
           gh release upload "$GITHUB_REF_NAME" "$ARCHIVE" --clobber
+
+  # Makes the Linux packages. They are not signed. Debian 12 has the oldest glibc they support.
+  linux:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: debian:12
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      OPENATK_MAINTAINER: ${{ vars.PACKAGE_MAINTAINER }}
+    steps:
+      - name: Check the tag and the maintainer
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+            || { echo "::error::the packages need a tag v<x.y.z>, not $GITHUB_REF_NAME"; exit 1; }
+          test -n "$OPENATK_MAINTAINER" \
+            || { echo "::error::set the repository variable PACKAGE_MAINTAINER"; exit 1; }
+
+      - uses: actions/checkout@v4
+
+      - name: Install packages
+        run: |
+          apt-get update
+          apt-get install --yes build-essential pkg-config curl ca-certificates \
+            libfontconfig-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev
+
+      - name: Install nfpm
+        env:
+          VERSION: 2.49.2
+          SHA256: 494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15
+        run: |
+          cd "$(mktemp -d)"
+          ARCHIVE="nfpm_${VERSION}_Linux_x86_64.tar.gz"
+          curl -fsSLO "https://github.com/goreleaser/nfpm/releases/download/v$VERSION/$ARCHIVE"
+          echo "$SHA256  $ARCHIVE" | sha256sum --check
+          tar --extract --file "$ARCHIVE" --directory /usr/local/bin nfpm
+
+      - name: Install Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Build
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          sed -i "0,/^version = .*/s//version = \"$VERSION\"/" desktop/Cargo.toml
+          cargo build -p openatk-desktop --release
+          desktop/packaging/linux/package.sh "$VERSION"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-packages
+          path: target/package
+          if-no-files-found: error
+
+  # Installs the packages where nothing else is installed, and looks for missing libraries.
+  linux-check:
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        include:
+          - image: debian:12
+            install: apt-get update && apt-get install --yes ./*.deb
+          - image: fedora:latest
+            install: dnf install --assumeyes ./*.rpm
+    container: ${{ matrix.image }}
+    permissions: {}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-packages
+
+      - name: Install
+        run: ${{ matrix.install }}
+
+      - name: Check the libraries
+        run: |
+          ldd /usr/bin/openatk 2>&1 | tee libraries.txt
+          if grep "not found" libraries.txt; then exit 1; fi
+
+  # Adds the Linux packages to the release once they passed the check.
+  linux-upload:
+    needs: linux-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-packages
+
+      - name: Add to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "$GITHUB_REF_NAME" openatk-* --clobber

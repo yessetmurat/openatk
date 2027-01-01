@@ -1,15 +1,21 @@
-//! The window: the navigation, and beside it the header, the section and the error line.
+//! The window: the navigation, and beside it the header, the section and the error line. Where the
+//! desktop draws no title bar, they are under the window's own.
+
+use std::rc::Rc;
 
 use gpui_kit::{
-    AnyView, AppContext, Context, Div, Entity, IntoElement, ParentElement, Render, ScrollHandle,
-    Styled, Window, div,
+    AnyView, AppContext, Context, Decorations, Div, Entity, IntoElement, ParentElement, Render,
+    ScrollHandle, Styled, Window, div,
 };
 
-use crate::design_system::components::{error_line, rail_item, scroll_area};
+use crate::design_system::components::{
+    error_line, rail_item, resize_edges, scroll_area, title_bar, window_outline,
+};
 use crate::design_system::tokens::{BODY_TEXT, size, space};
 use crate::design_system::{fonts, theme};
-use crate::model::{AppSettings, MouseModel};
-use crate::screens::buttons::ButtonsView;
+use crate::model::{AppSettings, MouseModel, strings};
+use crate::platform::KeyCapture;
+use crate::screens::buttons::{ButtonsView, TakeKeyboard};
 use crate::screens::header::header;
 use crate::screens::performance::PerformanceView;
 use crate::screens::section::Section;
@@ -23,6 +29,7 @@ pub struct MainWindow {
     section: Section,
     view: AnyView,
     scroll: ScrollHandle,
+    take_keyboard: TakeKeyboard,
 }
 
 impl MainWindow {
@@ -34,10 +41,25 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let take_keyboard: TakeKeyboard =
+            Rc::new(|window, events| Ok(Box::new(KeyCapture::start(window, events)?)));
+
+        Self::with_keyboard(model, settings, take_keyboard, window, cx)
+    }
+
+    /// Creates the content, whose captures of a key open with `take_keyboard`.
+    fn with_keyboard(
+        model: Entity<MouseModel>,
+        settings: Entity<AppSettings>,
+        take_keyboard: TakeKeyboard,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         theme::set_appearance(window.appearance(), cx);
 
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
+        // It also comes when the desktop tells who draws the title bar.
         cx.observe_window_appearance(window, |_, window, cx| {
             theme::set_appearance(window.appearance(), cx);
             cx.refresh_windows();
@@ -48,7 +70,7 @@ impl MainWindow {
         cx.on_release(|this, cx| this.leave_section(cx)).detach();
 
         let section = Section::Performance;
-        let view = Self::view_of(section, &model, &settings, window, cx);
+        let view = Self::view_of(section, &model, &settings, &take_keyboard, window, cx);
 
         Self {
             model,
@@ -56,6 +78,7 @@ impl MainWindow {
             section,
             view,
             scroll: ScrollHandle::new(),
+            take_keyboard,
         }
     }
 
@@ -63,6 +86,7 @@ impl MainWindow {
         section: Section,
         model: &Entity<MouseModel>,
         settings: &Entity<AppSettings>,
+        take_keyboard: &TakeKeyboard,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyView {
@@ -71,7 +95,7 @@ impl MainWindow {
         match section {
             Section::Performance => cx.new(|cx| PerformanceView::new(model, window, cx)).into(),
             Section::Buttons => cx
-                .new(|cx| ButtonsView::new(model, settings, window, cx))
+                .new(|cx| ButtonsView::new(model, settings, take_keyboard.clone(), window, cx))
                 .into(),
             Section::Sensor => cx.new(|cx| SensorView::new(model, window, cx)).into(),
             Section::Settings => cx.new(|cx| SettingsView::new(model, settings, cx)).into(),
@@ -85,13 +109,20 @@ impl MainWindow {
 
         self.leave_section(cx);
         self.section = section;
-        self.view = Self::view_of(section, &self.model, &self.settings, window, cx);
+        self.view = Self::view_of(
+            section,
+            &self.model,
+            &self.settings,
+            &self.take_keyboard,
+            window,
+            cx,
+        );
         self.scroll = ScrollHandle::new();
         cx.notify();
     }
 
-    /// Drops what was begun in the section and not sent. Text typed into a field is sent before, when a
-    /// press elsewhere takes the keyboard from it; here only a closed window still has some.
+    /// Drops what was begun in the section and not sent. Text typed into a field is sent before,
+    /// when a press elsewhere takes the keyboard from it; here only a closed window still has some.
     fn leave_section(&self, cx: &mut gpui_kit::App) {
         self.model.update(cx, |model, cx| {
             model.cancel_capture();
@@ -102,14 +133,15 @@ impl MainWindow {
     }
 
     /// Without the tray icon nothing polls in the background, so the window catches up when it
-    /// comes to the front. A capture must not take the keyboard from another app.
+    /// comes to the front. A capture that does not end by itself must not take the keyboard from
+    /// another app.
     fn activation_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let is_active = window.is_window_active();
 
         self.model.update(cx, |model, cx| {
             if is_active {
                 model.refresh();
-            } else {
+            } else if KeyCapture::ENDS_WHEN_INACTIVE {
                 model.cancel_capture();
                 cx.notify();
             }
@@ -141,7 +173,7 @@ impl MainWindow {
 }
 
 impl Render for MainWindow {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = theme::colors(cx);
         let error_text = self
             .model
@@ -160,15 +192,32 @@ impl Render for MainWindow {
             .child(scroll_area("section", &self.scroll, content, cx))
             .children(error_text.map(|text| error_line(text, cx)));
 
+        let title_bar = match window.window_decorations() {
+            Decorations::Server => None,
+            Decorations::Client { .. } => {
+                Some(title_bar(strings::APP_NAME, strings::CLOSE, window, cx))
+            }
+        };
+        let body = div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .child(self.rail(cx))
+            .child(detail);
+
         div()
+            .relative()
             .size_full()
             .flex()
+            .flex_col()
             .bg(colors.background)
             .text_color(colors.text)
             .text_size(BODY_TEXT)
             .font_family(fonts::FAMILY)
-            .child(self.rail(cx))
-            .child(detail)
+            .children(title_bar)
+            .child(body)
+            .children(window_outline(window, cx))
+            .children(resize_edges(window))
     }
 }
 

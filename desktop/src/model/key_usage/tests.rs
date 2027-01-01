@@ -39,3 +39,16 @@ fn keys_have_the_names_on_the_keyboard() {
 fn an_unknown_modifier_shows_its_mask() {
     assert_eq!(name(ShortcutKey::Modifier(16)), "Modifier 0x10");
 }
+
+#[test]
+fn the_system_modifier_has_the_name_on_the_systems_keyboards() {
+    let expected = if cfg!(target_os = "linux") {
+        "Super"
+    } else if cfg!(target_os = "macos") {
+        "Cmd"
+    } else {
+        "Win"
+    };
+
+    assert_eq!(name(ShortcutKey::Modifier(8)), expected);
+}

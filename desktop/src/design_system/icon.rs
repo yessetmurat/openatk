@@ -42,6 +42,7 @@ macro_rules! icons {
 
 icons! {
     ChevronDown => "chevron-down",
+    Close => "close",
     Crosshair => "crosshair",
     Gauge => "gauge",
     Minus => "minus",

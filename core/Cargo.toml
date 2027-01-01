@@ -7,8 +7,19 @@ rust-version.workspace = true
 
 [dependencies]
 futures-lite = "2.6.1"
-hidapi = { version = "2.6", features = ["macos-shared-device"] }
+hidapi = { version = "2.6", default-features = false }
 async-hid = "0.5"
+
+# The backend is chosen per platform: the Linux build script accepts exactly one, and Windows
+# uses the bundled C backend without a feature.
+[target.'cfg(target_os = "linux")'.dependencies]
+hidapi = { version = "2.6", default-features = false, features = ["linux-native-basic-udev"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+hidapi = { version = "2.6", default-features = false, features = ["macos-shared-device"] }
+
+[dev-dependencies]
+tempfile = "3"
 
 [lints]
 workspace = true

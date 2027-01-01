@@ -40,6 +40,8 @@ pub const OPEN_FULL_WINDOW: &str = "Open full window";
 pub const QUIT: &str = "Quit openatk";
 /// Label of the tray icon toggle.
 pub const SHOW_TRAY_ICON: &str = "Show tray icon";
+/// Shown under the settings that need a tray while the desktop has none.
+pub const NO_TRAY: &str = "This desktop has no tray. openatk runs only while its window is open.";
 /// Label of the app version.
 pub const VERSION: &str = "Version";
 /// Label of the mouse's firmware version.
@@ -89,11 +91,29 @@ pub const LOSES_PRIMARY_CLICK_MESSAGE: &str =
 pub const CHANGE_ANYWAY: &str = "Change anyway";
 /// Cancels a warned change.
 pub const CANCEL: &str = "Cancel";
+/// Names the button that closes the window.
+pub const CLOSE: &str = "Close";
 
 /// Why launch at login could not be changed.
 #[must_use]
 pub fn launch_at_login_failed(reason: &str) -> String {
     format!("Could not change launch at login: {reason}")
+}
+
+/// Why an app cannot be started at login: the system does not tell where the app or the entry for
+/// it is, or the app's path cannot be written down.
+#[cfg(target_os = "linux")]
+pub const LOGIN_PATH_UNKNOWN: &str = "the path of openatk, or of the folder for programs \
+     started at login, is not known or not valid text";
+
+/// Why an app cannot be started at login: desktops do not start a path with this character.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn login_path_refused(character: &str) -> String {
+    format!(
+        "the path of openatk holds a character that programs started at login cannot have: \
+         {character}"
+    )
 }
 
 /// Why the preferences could not be saved.
@@ -113,6 +133,13 @@ pub fn tray_icon_failed(reason: &str) -> String {
 pub fn key_capture_failed(reason: &str) -> String {
     format!("Could not listen for a key: {reason}")
 }
+
+/// Why keys cannot be captured: the system gives the keyboard to one app at a time.
+#[cfg(target_os = "linux")]
+pub const KEYBOARD_IN_USE: &str = "another app holds the keyboard";
+/// Why keys cannot be captured: what the user types goes elsewhere.
+#[cfg(target_os = "linux")]
+pub const WINDOW_NOT_IN_FRONT: &str = "the window is not in front";
 
 /// A lift-off height.
 #[must_use]

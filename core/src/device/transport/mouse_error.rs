@@ -15,6 +15,8 @@ pub enum MouseError {
     Timeout,
     /// The mouse answered with a failure status.
     Rejected(ReplyStatus),
+    /// The system refuses to open the mouse: a permission is missing.
+    AccessDenied,
     /// The HID link reported an error.
     Link(String),
     /// A frame or value was rejected by the protocol layer.
@@ -57,6 +59,11 @@ impl fmt::Display for MouseError {
             Self::NotConnected => write!(f, "the mouse is not connected"),
             Self::Timeout => write!(f, "the mouse did not answer"),
             Self::Rejected(status) => write!(f, "the mouse rejected the command: {status:?}"),
+            Self::AccessDenied => write!(
+                f,
+                "openatk has no permission to open the mouse: its udev rule is missing, \
+                 see the README"
+            ),
             Self::Link(message) => write!(f, "link error: {message}"),
             Self::Protocol(error) => write!(f, "protocol error: {error}"),
             Self::ReadBackMismatch { address, .. } => {

@@ -17,7 +17,7 @@ pub struct KeyModifiers {
     pub shift: bool,
     /// An Alt key.
     pub alt: bool,
-    /// A Windows or Command key.
+    /// A Windows, Super or Command key.
     pub system: bool,
 }
 
@@ -56,6 +56,7 @@ fn modifier_name(mask: u8) -> String {
         2 => "Shift",
         4 => "Alt",
         8 if cfg!(target_os = "macos") => "Cmd",
+        8 if cfg!(target_os = "linux") => "Super",
         8 => "Win",
         _ => return format!("Modifier {mask:#x}"),
     };

@@ -5,7 +5,7 @@ use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{App, ElementId, ParentElement, SharedString, Styled, transparent_black};
 
 use crate::design_system::theme;
-use crate::design_system::tokens::{size, space};
+use crate::design_system::tokens::{DISABLED_OPACITY, size, space};
 
 /// A switch that is on when `is_on`; `label` names it for assistive technology.
 #[must_use]
@@ -41,5 +41,6 @@ pub fn switch(
         .rounded_full()
         .border_1()
         .border_color(transparent_black())
+        .styles(|styles| styles.disabled(|style| style.opacity(DISABLED_OPACITY)))
         .child(track)
 }

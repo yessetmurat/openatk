@@ -9,13 +9,11 @@ use std::sync::Arc;
 use async_channel::Sender;
 use openatk_core::device::MouseSnapshot;
 use tray_icon::menu::MenuEvent;
-use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
-use crate::model::{MenuTarget, menu_entries, tooltip};
+use crate::model::{MenuTarget, menu_entries, strings, tooltip};
+use crate::platform;
 use tray_menu::TrayMenu;
-
-/// The number of the program's icon resource, which `build.rs` links.
-const ICON_RESOURCE: u16 = 1;
 
 type MenuResult<T> = Result<T, tray_icon::menu::Error>;
 
@@ -37,13 +35,15 @@ pub struct Tray {
 }
 
 impl Tray {
-    /// Puts the icon into the tray, showing `snapshot`. What the user asks for goes to `events`,
-    /// which has to be the same channel for every icon of the app: the process keeps the first
-    /// handler it was given for clicks.
+    /// Puts the icon into the tray, showing `snapshot`. `app_id` stays the same from start to
+    /// start, because a Linux desktop remembers by it whether the user hid the icon. What the user
+    /// asks for goes to `events`, which has to be the same channel for every icon of the app: the
+    /// process keeps the first handler it was given for clicks.
     ///
     /// # Errors
     /// Why the icon or its menu could not be made.
     pub fn new(
+        app_id: &str,
         snapshot: Option<&MouseSnapshot>,
         events: Sender<TrayEvent>,
     ) -> Result<Self, Box<dyn Error>> {
@@ -53,7 +53,9 @@ impl Tray {
         menu.show(&menu_entries(snapshot))?;
 
         let icon = TrayIconBuilder::new()
-            .with_icon(Icon::from_resource(ICON_RESOURCE, None)?)
+            .with_id(app_id)
+            .with_title(strings::APP_NAME)
+            .with_icon(platform::program_icon()?)
             .with_tooltip(tooltip(snapshot))
             .with_menu(Box::new(menu.menu()))
             .with_menu_on_left_click(false)
