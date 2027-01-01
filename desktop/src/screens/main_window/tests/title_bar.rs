@@ -11,7 +11,7 @@ const BAR: &str = "title-bar";
 const OUTLINE: &str = "window-outline";
 
 /// A window that the desktop gives no frame and holds on no side.
-const FREE: Decorations = Decorations::Client {
+pub(super) const FREE: Decorations = Decorations::Client {
     tiling: Tiling {
         top: false,
         left: false,
@@ -30,7 +30,7 @@ impl Fixture {
     }
 
     /// Makes the desktop answer who draws the title bar.
-    fn decorate(&self, decorations: Decorations, cx: &mut TestAppContext) {
+    pub(super) fn decorate(&self, decorations: Decorations, cx: &mut TestAppContext) {
         cx.simulate_window_decorations_change(self.window, decorations);
         cx.run_until_parked();
     }

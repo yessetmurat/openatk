@@ -26,6 +26,8 @@ pub fn scroll_area(
                 style
                     .bg(thumb)
                     .width(space::XS)
+                    // As far from the edge as the strips that resize the window are wide.
+                    .inset(space::XS)
                     .radius(size::SCROLLBAR / 2.)
             })
         });
@@ -42,5 +44,6 @@ pub fn scroll_area(
                 .track_scroll(handle)
                 .child(content),
         )
-        .child(scrollbar)
+        // Without a place of its own the scrollbar would lie below the content, out of sight.
+        .child(div().absolute().inset_0().child(scrollbar))
 }

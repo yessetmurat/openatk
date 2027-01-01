@@ -1,4 +1,5 @@
 mod capture;
+mod scrollbar;
 mod title_bar;
 
 use gpui_kit::base::Root;
