@@ -53,3 +53,21 @@ jobs:
         run: cargo test --workspace
       - name: Test the key capture
         run: desktop/scripts/test_linux_capture.sh
+      - name: Install cargo-about
+        env:
+          VERSION: 0.9.3
+          SHA256: 3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4
+        run: |
+          cd "$(mktemp -d)"
+          RELEASES="https://github.com/EmbarkStudios/cargo-about/releases/download"
+          NAME="cargo-about-$VERSION-x86_64-unknown-linux-musl"
+          curl -fsSLO "$RELEASES/$VERSION/$NAME.tar.gz"
+          echo "$SHA256  $NAME.tar.gz" | sha256sum --check
+          tar --extract --file "$NAME.tar.gz" --strip-components 1 \
+            --directory "$HOME/.cargo/bin" "$NAME/cargo-about"
+      # For both systems, so that a licence nobody accepted yet fails here and not at a release.
+      - name: Collect the licences of the crates
+        run: |
+          cargo about generate --locked --fail --manifest-path desktop/Cargo.toml \
+            --target x86_64-unknown-linux-gnu --target x86_64-pc-windows-msvc \
+            --output-file "target/THIRD-PARTY LICENSES.txt" desktop/about.hbs

@@ -110,11 +110,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install cargo-about
+        env:
+          VERSION: 0.9.3
+          SHA256: 9e2942533ef1c592c4a70bdb384cae1550a3f5fc9ae40379b6662e3d2f16fe02
+        run: |
+          cd "$(mktemp -d)"
+          RELEASES="https://github.com/EmbarkStudios/cargo-about/releases/download"
+          NAME="cargo-about-$VERSION-x86_64-pc-windows-msvc"
+          curl -fsSLO "$RELEASES/$VERSION/$NAME.tar.gz"
+          echo "$SHA256  $NAME.tar.gz" | sha256sum --check
+          tar --extract --file "$NAME.tar.gz" --strip-components 1 \
+            --directory "$HOME/.cargo/bin" "$NAME/cargo-about.exe"
+
       - name: Build
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           sed -i "0,/^version = .*/s//version = \"$VERSION\"/" desktop/Cargo.toml
           cargo build -p openatk-desktop --release
+          cargo about generate --locked --fail --manifest-path desktop/Cargo.toml \
+            --target x86_64-pc-windows-msvc \
+            --output-file "target/THIRD-PARTY LICENSES.txt" desktop/about.hbs
 
       - name: Add to the GitHub release
         env:
@@ -122,7 +138,7 @@ jobs:
         run: |
           ARCHIVE="openatk-${GITHUB_REF_NAME#v}-windows-x64.zip"
           mkdir package
-          cp target/release/openatk.exe LICENSE package/
+          cp target/release/openatk.exe LICENSE "target/THIRD-PARTY LICENSES.txt" package/
           cp desktop/assets/fonts/OFL.txt "package/IBM Plex Sans LICENSE.txt"
           (cd package && 7z a "../$ARCHIVE" .)
           gh release upload "$GITHUB_REF_NAME" "$ARCHIVE" --clobber
@@ -173,11 +189,27 @@ jobs:
             | sh -s -- -y --profile minimal
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
+      - name: Install cargo-about
+        env:
+          VERSION: 0.9.3
+          SHA256: 3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4
+        run: |
+          cd "$(mktemp -d)"
+          RELEASES="https://github.com/EmbarkStudios/cargo-about/releases/download"
+          NAME="cargo-about-$VERSION-x86_64-unknown-linux-musl"
+          curl -fsSLO "$RELEASES/$VERSION/$NAME.tar.gz"
+          echo "$SHA256  $NAME.tar.gz" | sha256sum --check
+          tar --extract --file "$NAME.tar.gz" --strip-components 1 \
+            --directory "$HOME/.cargo/bin" "$NAME/cargo-about"
+
       - name: Build
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           sed -i "0,/^version = .*/s//version = \"$VERSION\"/" desktop/Cargo.toml
           cargo build -p openatk-desktop --release
+          cargo about generate --locked --fail --manifest-path desktop/Cargo.toml \
+            --target x86_64-unknown-linux-gnu \
+            --output-file "target/THIRD-PARTY LICENSES.txt" desktop/about.hbs
           desktop/packaging/linux/package.sh "$VERSION"
 
       - uses: actions/upload-artifact@v7

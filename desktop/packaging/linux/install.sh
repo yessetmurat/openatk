@@ -28,12 +28,13 @@ require_files() {
 install_files() {
   cd "$(dirname "$(readlink -f "$0")")"
   require_files openatk app.openatk.desktop app.openatk.png 70-openatk.rules \
-    LICENSE "IBM Plex Sans LICENSE.txt"
+    LICENSE "IBM Plex Sans LICENSE.txt" "THIRD-PARTY LICENSES.txt"
 
   install -D -m 755 openatk "$program"
   install -D -m 644 app.openatk.desktop "$desktop_entry"
   install -D -m 644 app.openatk.png "$icon"
-  install -D -m 644 -t "$licences" LICENSE "IBM Plex Sans LICENSE.txt"
+  install -D -m 644 -t "$licences" \
+    LICENSE "IBM Plex Sans LICENSE.txt" "THIRD-PARTY LICENSES.txt"
   install -D -m 644 70-openatk.rules "$rule"
 
   # The files are in place, so a failure of udev is reported and is not one of the installation.

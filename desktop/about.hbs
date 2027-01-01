@@ -1,0 +1,15 @@
+openatk is built from the crates named here, each under the licence that follows its name. Where no
+copy of it was recognized in a crate, the standard text stands here, and the crate's repository
+names the authors.
+{{#each licenses}}
+
+================================================================================
+{{{name}}} ({{{id}}})
+
+{{#each used_by}}
+  {{{crate.name}}} {{{crate.version}}}{{#if crate.repository}}  {{{crate.repository}}}{{/if}}
+{{/each}}
+--------------------------------------------------------------------------------
+
+{{{text}}}
+{{/each}}

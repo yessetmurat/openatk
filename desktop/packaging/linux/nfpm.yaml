@@ -5,7 +5,10 @@ version: ${OPENATK_VERSION}
 arch: ${OPENATK_ARCH}
 maintainer: ${OPENATK_MAINTAINER}
 section: utils
-license: MIT AND OFL-1.1
+# Of openatk, its font and the crates in "THIRD-PARTY LICENSES.txt".
+license: >-
+  MIT AND OFL-1.1 AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND CC0-1.0 AND ISC
+  AND LGPL-2.1-or-later AND MPL-2.0 AND Unicode-3.0 AND Unicode-DFS-2016 AND Unlicense AND Zlib
 description: |-
   Settings of the ATK F1 EXTREME mouse
   Changes the DPI, polling rate, buttons, sensor and profiles of the mouse,
@@ -30,6 +33,8 @@ contents:
     dst: /usr/share/licenses/openatk/LICENSE
   - src: desktop/assets/fonts/OFL.txt
     dst: /usr/share/licenses/openatk/IBM Plex Sans LICENSE.txt
+  - src: target/THIRD-PARTY LICENSES.txt
+    dst: /usr/share/licenses/openatk/THIRD-PARTY LICENSES.txt
 
 scripts:
   postinstall: desktop/packaging/linux/after_install.sh

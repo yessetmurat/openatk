@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 # The interface toolkit needs a newer compiler than the rest of the workspace.
 rust-version = "1.100"
+publish = false
 
 [[bin]]
 name = "openatk"

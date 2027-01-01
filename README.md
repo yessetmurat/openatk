@@ -106,9 +106,12 @@ sudo udevadm control --reload
 
 `desktop/scripts/test_linux_capture.sh` tests the key capture without a desktop. It needs `xvfb`, `xauth` and `sway`.
 
-To make the packages from the release program, install [nfpm](https://nfpm.goreleaser.com) and name a maintainer, whom the packages publish:
+To make the packages from the release program, install [nfpm](https://nfpm.goreleaser.com) and [cargo-about](https://github.com/EmbarkStudios/cargo-about), which collects the licences of the crates in the program. Then name a maintainer, whom the packages publish:
 
 ```sh
+cargo about generate --locked --fail --manifest-path desktop/Cargo.toml \
+  --target x86_64-unknown-linux-gnu \
+  --output-file "target/THIRD-PARTY LICENSES.txt" desktop/about.hbs
 OPENATK_MAINTAINER="Name <address>" desktop/packaging/linux/package.sh <x.y.z>
 ```
 
@@ -188,4 +191,4 @@ IBM Plex Sans, under the SIL Open Font License. See `macos/Resources/fonts` and 
 
 ## Licence
 
-MIT, see `LICENSE`. IBM Plex Sans keeps its own licence.
+MIT, see `LICENSE`. IBM Plex Sans keeps its own licence. The Windows and Linux packages bring the licences of the crates in the program, in `THIRD-PARTY LICENSES.txt`.
